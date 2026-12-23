@@ -320,10 +320,14 @@ let ac=null;
 function audio(){
   const C=window.AudioContext||window.webkitAudioContext;
   if(!ac&&C){try{ac=new C();}catch(e){}}
-  if(ac&&ac.state==='suspended')ac.resume();
+  /* 'interrupted' happens on iPhone after the microphone (jury) was used */
+  if(ac&&ac.state!=='running'&&ac.state!=='closed'){try{ac.resume().then(sazNoteOff,()=>{});}catch(e){}}
   return ac;
 }
-document.addEventListener('pointerdown',audio,{passive:true});
+/* iPhone: play saz sound even when the silent switch is on (Safari 17+) */
+try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+/* touch pointerdown does not count as a user gesture for audio on phones; touchend and click do */
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,audio,{passive:true}));
 function tone(f,at,d,type,v){const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.value=f;const t=a.currentTime+at;g.gain.setValueAtTime(v||.16,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d);}
 function noise(at,d,freq,v){const a=audio();if(!a)return;const n=Math.floor(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;const g=a.createGain();g.gain.value=v;s.connect(f).connect(g).connect(a.destination);s.start(a.currentTime+at);}
 const fx={ok(){tone(660,0,.14);tone(990,.1,.22);},no(){tone(170,0,.2,'triangle',.2);},stamp(){noise(0,.16,300,1.2);},tick(){noise(0,.03,2600,.35);},
@@ -1019,9 +1023,19 @@ function sazView(cap,step){
     l.addEventListener('pointerdown',e=>{e.preventDefault();strike(+l.dataset.s);});
     l.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();strike(+l.dataset.s);}});
   });
-  $('#play').onclick=()=>start(false);
-  $('#demo').onclick=()=>start(true);
+  $('#play').onclick=()=>{audio();start(false);soundCheck();};
+  $('#demo').onclick=()=>{audio();start(true);soundCheck();};
   const own=$('#own');if(own)own.onclick=()=>{CHART=S.songs[0].notes;BEAT=500;freeTime=true;start(false);};
+}
+function sazNoteOff(){const n=$('#ttsnote');if(n&&!n.hidden&&n.textContent.startsWith('Saz sesi'))n.hidden=true;}
+/* if the sound engine is still asleep after a tap, tell the player how to wake it */
+function soundCheck(){
+  later(()=>{
+    const a=audio();
+    if(a&&a.state==='running')return;
+    const n=$('#ttsnote');n.hidden=false;
+    n.textContent=a?'Saz sesi çıkmıyorsa: telefonun sesini aç, iPhone\'da yandaki sessiz düğmesini kapat, sonra bir tele dokun.':'Bu tarayıcı saz sesini çalamıyor. Chrome veya Safari\'de açmayı dene.';
+  },700);
 }
 function flash(s){const l=lanes[s];l.classList.remove('pl');void l.offsetWidth;l.classList.add('pl');}
 function popMsg(s,t){const p=document.createElement('b');p.className='pop';p.textContent=t;lanes[s].appendChild(p);setTimeout(()=>p.remove(),600);}
@@ -1437,7 +1451,7 @@ function testPanel(){
     ttsBegan=false;
     say(DE()?'Hallo! Das ist ein Soundtest.':'Hello! This is a sound test.',{done:()=>out(info()+`\nSonuç: ${ttsBegan?'ses çalındı':'ses başlamadı'}`)});
   };
-  $('#tSaz').onclick=()=>{pluck(220);out('La teli çalındı. Duyduysan oyun sesleri çalışıyor.');};
+  $('#tSaz').onclick=()=>{pluck(220);later(()=>{const a=audio();out(`La teli çalındı. Ses motoru: ${a?a.state:'yok'}. Duyduysan oyun sesleri çalışıyor.`);},300);};
   $('#tMic').onclick=()=>{
     if(srOff){out('Mikrofon bu sayfada kullanılamıyor. Oyun "Sıra bende" yöntemiyle devam eder.');return;}
     out(`Dinliyorum, ${LN()} bir şey söyle…`);
