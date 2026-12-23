@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Mucit Atolyesi: 30 bolum -->
+<!-- Mucit Atolyesi: 30 bolum Ingilizce + 5 bolum Almanca -->
 <html lang="tr">
 <head>
 <meta charset="utf-8">
@@ -92,6 +92,7 @@ select{font:inherit;font-weight:700;padding:10px;border-radius:10px;background:v
 .card svg{width:100%;max-width:120px;height:auto;display:block}
 .card:active{transform:translateY(2px)}
 .card .en{font-weight:800;font-size:1.2rem;line-height:1.1}
+.art-m{color:#2f86ea}.art-f{color:#e8452c}.art-n{color:#14804f}
 .card .tr{font-size:.9rem;color:var(--ink-soft);line-height:1.1}
 .card .small{font-family:var(--hand);font-size:1.05rem;line-height:1.05;text-align:center}
 .card.heard{border-color:var(--ok)}
@@ -219,6 +220,11 @@ const KEY='mucit-atolyesi-v1';
 let S={gears:0,played:0,weak:{},book:[],log:[],done:[],songs:[]};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r));}catch(e){}
 if(S.played>0&&!S.done.length)S.done=[0];
+/* German mode keeps its own level progress and weak words; gears, book and played count are shared */
+S.de=Object.assign({done:[],weak:{}},S.de||{});
+let LANG=S.lang==='de'?'de':'en';
+const DE=()=>LANG==='de';
+const ST=()=>DE()?S.de:S;
 function save(){if(TEST)return;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
 /* ---------- helpers ---------- */
@@ -245,11 +251,13 @@ function addGears(n){if(n>0){S.gears+=n;save();drawGears(true);}}
 
 /* ---------- speech out ---------- */
 const hasTTS='speechSynthesis' in window;
-let voice=null,voiceCount=0,sayId=0;
+let voice=null,voiceEn=null,voiceDe=null,voiceCount=0,sayId=0;
 function pickVoice(){
   if(!hasTTS)return;
   const v=speechSynthesis.getVoices();voiceCount=v.length;
-  voice=v.find(x=>/^en[-_]US/i.test(x.lang)&&/google|samantha/i.test(x.name))||v.find(x=>/^en[-_]US/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null;
+  voiceEn=v.find(x=>/^en[-_]US/i.test(x.lang)&&/google|samantha/i.test(x.name))||v.find(x=>/^en[-_]US/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null;
+  voiceDe=v.find(x=>/^de[-_]DE/i.test(x.lang)&&/google|anna/i.test(x.name))||v.find(x=>/^de[-_]DE/i.test(x.lang))||v.find(x=>/^de/i.test(x.lang))||null;
+  voice=LANG==='de'?voiceDe:voiceEn;
 }
 if(hasTTS){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice);}catch(e){}}
 const noVoice=()=>!hasTTS||ttsBroken||(voiceCount>0&&!voice);
@@ -278,7 +286,8 @@ function say(text,opt){
   const go=()=>{
     if(id!==sayId)return;
     const u=new SpeechSynthesisUtterance(text);
-    u.lang=voice?voice.lang.replace('_','-'):'en-US';if(voice)u.voice=voice;u.rate=rate;
+    const de=(o.lang||LANG)==='de',vv=de?voiceDe:voiceEn;
+    u.lang=vv?vv.lang.replace('_','-'):de?'de-DE':'en-US';if(vv)u.voice=vv;u.rate=rate;
     u.onstart=()=>{began=true;ttsBegan=true;ttsWorked();};
     u.onend=finish;u.onerror=finish;
     try{speechSynthesis.resume();speechSynthesis.speak(u);}catch(e){finish();}
@@ -293,7 +302,7 @@ try{const p=document.permissionsPolicy||document.featurePolicy;if(p&&p.allowsFea
 function hear(cb){
   let got=false;const end=v=>{if(!got){got=true;cb(v);}};
   try{
-    const r=new SRC();r.lang='en-US';r.interimResults=false;r.maxAlternatives=4;
+    const r=new SRC();r.lang=DE()?'de-DE':'en-US';r.interimResults=false;r.maxAlternatives=4;
     r.onresult=e=>{const a=[...e.results[0]].map(x=>x.transcript).join(' ');end(a);};
     r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='network')srOff=true;end(srOff?null:'');};
     r.onend=()=>end('');
@@ -376,7 +385,8 @@ function invSVG(body,parts){
 }
 const VIDA=`<svg viewBox="0 0 68 80" aria-hidden="true"><rect x="30" y="1" width="8" height="11" fill="#ffc23d" stroke="${INK}" stroke-width="2"/><path d="M26 2H42" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><rect x="8" y="12" width="52" height="38" rx="10" fill="#f5f8fe" stroke="${INK}" stroke-width="3"/><circle cx="24" cy="30" r="6" fill="${INK}"/><circle cx="44" cy="30" r="6" fill="${INK}"/><path d="M26 41Q34 47 42 41" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><rect x="20" y="52" width="28" height="24" rx="5" fill="#ffc23d" stroke="${INK}" stroke-width="3"/><circle cx="34" cy="64" r="5" fill="#fff" stroke="${INK}" stroke-width="2.5"/></svg>`;
 const vida=t=>`<div class="vida">${VIDA}<p class="bubble" id="bubble">${t}</p></div>`;
-const phrase=p=>`${p.size} ${p.color} ${p.type}`;
+const phrase=p=>DE()?`${adjDE(p)} ${DE_PARTS[p.type].de}`:`${p.size} ${p.color} ${p.type}`;
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const phraseTr=p=>`${SIZES[p.size].tr} ${COLORS[p.color].tr} ${PARTS[p.type].tr}`;
 
 /* ---------- levels ---------- */
@@ -552,7 +562,7 @@ Object.assign(SLOTS,{
 const SC={U:[0,1.5,3,5,7,8,10,12],K:[0,1,3,5,7,8,10,12],H:[0,1,4,5,7,8,10,12],R:[-2,0,1.5,3,5,7,9,10]};
 const RH=[[0,1,2,2.5,3,4],[0,.5,1,2,3,4],[0,1,1.5,2,3,4],[0,1,2,3,3.5,4]];
 const L0=['small','big'],L1=['little','large'],L2=['tiny','huge'];
-const LEVELS=[
+const LEVELS_EN=[
  {t:'Mucit Garajı',items:['wheel','wing','lamp','spring','magnet','propeller','engine','box'],bodies:['bicycle','shoe','bed'],colors:['red','blue','yellow'],sizes:L0,frames:['I need a','Please find a','Bring me a'],t1:'It has a {a} {i}.',t2:'It has a {a} {i}.'},
  {t:'Çılgın Mutfak',items:['spoon','fork','cup','pot'],bodies:['table','robot','car'],colors:['red','blue','green'],sizes:L0,frames:['I want a','Can I have a'],t1:'It has a {a} {i}.',t2:'There is a {a} {i} on it.',sc:'K',mel:[[0,1,2,3,2,1],[3,4,3,2,1,2],[1,2,1,0,1,0]]},
  {t:'Sihirli Okul',items:['pencil','ruler','book','clock'],bodies:['table','robot','bicycle'],colors:['yellow','blue','pink'],sizes:L1,frames:['Find the','Show me the'],t1:'My machine has a {a} {i}.',t2:'This {a} {i} is very useful.',sc:'U',mel:[[2,3,4,3,2,1],[4,5,4,3,2,3],[2,1,2,1,0,0]]},
@@ -584,6 +594,37 @@ const LEVELS=[
  {t:'Piknik',items:['basket','blanket','sandwich','bottle'],bodies:['car','bicycle','boat'],colors:['red','blue','green','yellow'],sizes:L1,frames:['For the picnic, take a','Do not forget the'],t1:'It brings a {a} {i} to the park.',t2:'Under the tree, it has a {a} {i}.',sc:'U',mel:[[0,1,3,2,4,3],[5,4,6,5,3,4],[2,3,2,1,1,0]],typed2:1},
  {t:'Masal Şatosu',items:['crown','flag','dragon','wand'],bodies:['house','boat','robot'],colors:['purple','yellow','red','blue','green','pink'],sizes:L2,frames:['The king wants a','In the castle, find a'],t1:'It has a {a} {i} on the tower.',t2:'Once upon a time, it had a {a} {i}.',sc:'H',mel:[[0,2,3,4,5,4],[6,5,4,5,3,4],[3,2,1,2,1,0]],typed2:1}
 ];
+/* ---------- German mode (Almanca): 5 levels, accusative frames only, neuter bodies only (so "Es" is always right) ---------- */
+const DE_COL={red:'rot',blue:'blau',yellow:'gelb',green:'grün'};
+const DE_SIZE={small:'klein',big:'groß',tiny:'winzig',huge:'riesig'};
+const DE_ART={m:['der','einen','en'],f:['die','eine','e'],n:['das','ein','es']};
+const DE_BODY={bicycle:'Fahrrad',bed:'Bett',car:'Auto',boat:'Boot',house:'Haus'};
+const deP=(de,g,pre,word,post,m)=>({de,g,adj:'Super',pre:'Es kann '+pre,word,post,m});
+const DE_PARTS={
+  wheel:deP('Rad','n','','rollen','.','yuvarlanabilir'),wing:deP('Flügel','m','','fliegen','.','uçabilir'),lamp:deP('Lampe','f','','leuchten','.','parlayabilir'),spring:deP('Feder','f','','springen','.','zıplayabilir'),
+  propeller:deP('Propeller','m','sich ','drehen','.','dönebilir'),engine:deP('Motor','m','schnell ','fahren','.','hızlı gidebilir'),box:deP('Kiste','f','Spielzeug ','tragen','.','oyuncak taşıyabilir'),
+  spoon:deP('Löffel','m','Suppe ','rühren','.','çorba karıştırabilir'),fork:deP('Gabel','f','Essen ','heben','.','yemek kaldırabilir'),cup:deP('Tasse','f','Tee ','machen','.','çay yapabilir'),pot:deP('Topf','m','Suppe ','kochen','.','çorba pişirebilir'),
+  pencil:deP('Bleistift','m','meinen Namen ','schreiben','.','adımı yazabilir'),ruler:deP('Lineal','n','Linien ','zeichnen','.','çizgi çizebilir'),book:deP('Buch','n','Geschichten ','erzählen','.','hikâye anlatabilir'),clock:deP('Uhr','f','die Zeit ','zeigen','.','saati gösterebilir'),
+  cat:deP('Katze','f','auf Bäume ','klettern','.','ağaca tırmanabilir'),bird:deP('Vogel','m','Lieder ','singen','.','şarkı söyleyebilir'),fish:deP('Fisch','m','schnell ','schwimmen','.','hızlı yüzebilir'),duck:deP('Ente','f','laut ','quaken','.','yüksek sesle vaklayabilir'),
+  rocket:deP('Rakete','f','ins All ','fliegen','.','uzaya uçabilir'),star:deP('Stern','m','in der Nacht ','leuchten','.','gece parlayabilir'),moon:deP('Mond','m','im Dunkeln ','glänzen','.','karanlıkta parıldayabilir'),sun:deP('Sonne','f','die Erde ','wärmen','.','Dünya\'yı ısıtabilir')
+};
+const LEVELS_DE=[
+ {t:'Mucit Garajı',items:['wheel','wing','lamp','spring','propeller','engine','box'],bodies:['bicycle','bed','car'],colors:['red','blue','yellow'],sizes:L0,frames:['Ich brauche','Bitte finde','Bring mir'],t1:'Es hat {a} {i}.',t2:'Es hat {a} {i}.'},
+ {t:'Çılgın Mutfak',items:['spoon','fork','cup','pot'],bodies:['car','house','boat'],colors:['red','blue','green'],sizes:L0,frames:['Ich möchte','Gib mir bitte'],t1:'Es hat {a} {i}.',t2:'Es braucht {a} {i}.',sc:'U',mel:[[0,1,2,1,3,2],[2,3,4,3,2,1],[2,1,0,1,0,0]]},
+ {t:'Sihirli Okul',items:['pencil','ruler','book','clock'],bodies:['house','bicycle','bed'],colors:['yellow','blue','green'],sizes:L2,frames:['Zeig mir','Such bitte'],t1:'Meine Maschine hat {a} {i}.',t2:'Ich finde {a} {i} toll.',sc:'H',mel:[[3,2,1,2,3,4],[4,5,4,3,2,3],[1,2,1,0,1,0]]},
+ {t:'Hayvan Dostları',items:['cat','bird','fish','duck'],bodies:['house','boat','bicycle'],colors:['red','green','yellow'],sizes:L0,frames:['Ich sehe','Schau mal, ich sehe'],t1:'Es hat {a} {i}.',t2:'Es ist ein Zuhause für {a} {i}.',sc:'K',mel:[[0,2,1,3,2,4],[4,3,2,1,2,3],[2,1,1,0,1,0]]},
+ {t:'Uzay İstasyonu',items:['rocket','star','moon','sun'],bodies:['car','house','boat'],colors:['red','yellow','blue','green'],sizes:L2,frames:['Wir brauchen','Hol mir'],t1:'Es hat oben {a} {i}.',t2:'Ich sehe {a} {i} am Himmel.',sc:'R',mel:[[2,3,4,3,5,4],[6,5,4,3,4,2],[3,2,1,1,0,1]],typed2:1}
+];
+function adjDE(p){const A=DE_ART[DE_PARTS[p.type].g];return `${A[1]} ${DE_SIZE[p.size]}${A[2]} ${DE_COL[p.color]}${A[2]}`;}
+const PT=k=>DE()?Object.assign({},PARTS[k],DE_PARTS[k]):PARTS[k];
+const wordOf=k=>DE()?DE_PARTS[k].de:k;
+const artWord=k=>`${DE_ART[DE_PARTS[k].g][0]} ${DE_PARTS[k].de}`;
+const bodyWord=b=>DE()?`das ${DE_BODY[b]}`:b;
+const LN=()=>DE()?'Almanca':'İngilizce';
+/* typed answers: case-free, and ae/oe/ue/ss are accepted for ä/ö/ü/ß */
+const norm=v=>v.replace(/[İI]/g,'i').replace(/ı/g,'i').trim().toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
+let LEVELS=DE()?LEVELS_DE:LEVELS_EN;
+function setLang(l){LANG=l==='de'?'de':'en';S.lang=LANG;LEVELS=DE()?LEVELS_DE:LEVELS_EN;L=0;rev.L=-1;pickVoice();save();}
 let L=0;
 const level=()=>LEVELS[L];
 const PCN={0:'Do',1:'Do#',2:'Re',3:'Mib',4:'Mi',5:'Fa',6:'Fa#',7:'Sol',8:'Lab',9:'La',10:'Sib',10.5:'Si',11:'Si'};
@@ -606,13 +647,13 @@ function chartFor(i){
 /* the 2 old review parts are chosen once per level start, so the learn screen can show them before the depot */
 let rev={L:-1,keys:[]};
 function review(){
-  if(rev.L!==L){const own=level().items;rev={L,keys:L===0?[]:shuffle(LEVELS.slice(0,L).flatMap(x=>x.items).filter(k=>!own.includes(k))).sort((a,b)=>(S.weak[b]||0)-(S.weak[a]||0)).slice(0,2)};}
+  if(rev.L!==L){const own=level().items;rev={L,keys:L===0?[]:shuffle(LEVELS.slice(0,L).flatMap(x=>x.items).filter(k=>!own.includes(k))).sort((a,b)=>(ST().weak[b]||0)-(ST().weak[a]||0)).slice(0,2)};}
   return rev.keys;
 }
 function startLevel(i){L=i;rev.L=-1;learn();}
 function pool(){
   const lv=level();
-  if(L===0)return shuffle(lv.items).sort((a,b)=>(S.weak[b]||0)-(S.weak[a]||0)).slice(0,6);
+  if(L===0)return shuffle(lv.items).sort((a,b)=>(ST().weak[b]||0)-(ST().weak[a]||0)).slice(0,6);
   return [...lv.items,...review()];
 }
 
@@ -626,24 +667,27 @@ $('#homeBtn').addEventListener('click',()=>{
 
 /* ---------- HOME ---------- */
 function home(){
-  const nextI=Math.min(LEVELS.findIndex((l,i)=>!S.done.includes(i))<0?LEVELS.length-1:LEVELS.findIndex((l,i)=>!S.done.includes(i)),LEVELS.length-1);
+  const nextI=Math.min(LEVELS.findIndex((l,i)=>!ST().done.includes(i))<0?LEVELS.length-1:LEVELS.findIndex((l,i)=>!ST().done.includes(i)),LEVELS.length-1);
   const sample=[{type:'wing',color:'blue',size:'big'},{type:'wheel',color:'red',size:'small'},{type:'lamp',color:'yellow',size:'small'}];
   show(`
   <h1>Mucit<br>Atölyesi</h1>
-  <p style="font-size:1.2rem">İcat et, İngilizce anlat, sazınla çalıştır.</p>
+  <div class="row" role="group" aria-label="Dil seç"><button class="${DE()?'ghost':'btn'}" id="lgEn" type="button" aria-pressed="${!DE()}">English</button><button class="${DE()?'btn':'ghost'}" id="lgDe" type="button" aria-pressed="${DE()}">Deutsch</button></div>
+  <p style="font-size:1.2rem">İcat et, ${LN()} anlat, sazınla çalıştır.</p>
   <div class="sheet draw">${invSVG('bicycle',sample)}
-    <p class="cap">Örnek icat: The Flying Bicycle.<br>It has a big blue wing. It can fly.</p></div>
+    <p class="cap">${DE()?'Örnek icat: Das Super Fahrrad.<br>Es hat einen großen blauen Flügel. Es kann fliegen.':'Örnek icat: The Flying Bicycle.<br>It has a big blue wing. It can fly.'}</p></div>
   <div class="row">
-    <button class="btn" id="go" type="button">${S.done.length>=LEVELS.length?'Son bölümü yeniden oyna':`${nextI+1}. bölüme başla`}</button>
+    <button class="btn" id="go" type="button">${ST().done.length>=LEVELS.length?'Son bölümü yeniden oyna':`${nextI+1}. bölüme başla`}</button>
     <button class="ghost" id="bk" type="button">Mucit Defteri (${S.book.length})</button>
     <button class="ghost" id="fs" type="button">Serbest saz</button>
     <button class="ghost" id="tn" type="button">Kendi Ezgim</button>
   </div>
   <h2>Bölümler</h2>
-  <div class="levels">${LEVELS.map((l,i)=>{const open=i===0||S.done.includes(i-1)||TEST,ok=S.done.includes(i);return `<button class="lv${ok?' ok':''}" data-l="${i}" type="button" ${open?'':'disabled'}><b>${i+1}</b><span><strong>${l.t}</strong><small>${open?l.items.slice(0,4).join(', '):'Önceki bölümü bitir'}</small></span><em>${ok?'Bitti':open?'Oyna':'Kilitli'}</em></button>`;}).join('')}</div>
+  <div class="levels">${LEVELS.map((l,i)=>{const open=i===0||ST().done.includes(i-1)||TEST,ok=ST().done.includes(i);return `<button class="lv${ok?' ok':''}" data-l="${i}" type="button" ${open?'':'disabled'}><b>${i+1}</b><span><strong>${l.t}</strong><small>${open?l.items.slice(0,4).map(wordOf).join(', '):'Önceki bölümü bitir'}</small></span><em>${ok?'Bitti':open?'Oyna':'Kilitli'}</em></button>`;}).join('')}</div>
   <div class="row"${REPORT_URL?' hidden':''}><button class="ghost" id="rp" type="button">İlerleme raporu</button></div>
-  ${noVoice()?'<p class="note">Bu cihazda İngilizce ses bulunamadı. Cümleler ekranda yazı olarak görünecek.</p>':''}`);
-  $('#go').onclick=()=>{say('Hello, inventor!');startLevel(nextI);};
+  ${noVoice()?'<p class="note">Bu cihazda ${LN()} ses bulunamadı. Cümleler ekranda yazı olarak görünecek.</p>':''}`);
+  $('#go').onclick=()=>{say(DE()?'Hallo, Erfinder!':'Hello, inventor!');startLevel(nextI);};
+  $('#lgEn').onclick=()=>{if(DE()){setLang('en');home();}};
+  $('#lgDe').onclick=()=>{if(!DE()){setLang('de');home();}};
   $$('.lv').forEach(b=>b.onclick=()=>startLevel(+b.dataset.l));
   $('#rp').onclick=report;
   $('#tn').onclick=tunes;
@@ -653,16 +697,16 @@ function home(){
 
 /* ---------- LEARN ---------- */
 function learn(){
-  const heard=new Set(),lv=level(),own=lv.items,seen=S.done.includes(L)||TEST;
+  const heard=new Set(),lv=level(),own=lv.items,seen=ST().done.includes(L)||TEST;
   /* review parts missed 3+ times get a listen-first reminder before the depot */
-  const hard=review().filter(k=>(S.weak[k]||0)>=3),keys=[...own,...hard];
-  const card=(k,n)=>`<button class="card" data-k="${k}" type="button">${iconSVG(k,lv.colors[n%lv.colors.length])}<span class="en">${k}</span><span class="tr">${PARTS[k].tr}</span></button>`;
-  show(`${vida(`${L+1}. bölüm: ${lv.t}. Parçalara dokun, adlarını İngilizce dinle.`)}
+  const hard=review().filter(k=>(ST().weak[k]||0)>=3),keys=[...own,...hard];
+  const card=(k,n)=>`<button class="card" data-k="${k}" type="button">${iconSVG(k,lv.colors[n%lv.colors.length])}<span class="en">${DE()?`<span class="art-${DE_PARTS[k].g}">${DE_ART[DE_PARTS[k].g][0]}</span> ${DE_PARTS[k].de}`:k}</span><span class="tr">${PARTS[k].tr}</span></button>`;
+  show(`${vida(`${L+1}. bölüm: ${lv.t}. Parçalara dokun, adlarını ${LN()} dinle.${DE()?' Artikeli de (der, die, das) birlikte öğren.':''}`)}
   <div class="grid g4">${own.map(card).join('')}</div>
   ${hard.length?`<h2>Hatırla: depoda yine çıkacak</h2><div class="grid g4" id="hard">${hard.map(card).join('')}</div>`:''}
   <div class="row"><button class="btn" id="next" type="button" ${seen?'':'disabled'}>Depoya git</button><span class="tag" id="cnt">0 / ${keys.length} dinlendi</span></div>`,0);
   $$('.card').forEach(b=>b.onclick=()=>{
-    say(b.dataset.k);b.classList.add('heard');heard.add(b.dataset.k);
+    say(DE()?artWord(b.dataset.k):b.dataset.k);b.classList.add('heard');heard.add(b.dataset.k);
     $('#cnt').textContent=`${heard.size} / ${keys.length} dinlendi`;
     if(heard.size===keys.length)$('#next').disabled=false;
   });
@@ -697,7 +741,7 @@ function round(){
   const frame=pick(level().frames);
   const text=`${frame} ${phrase(t)}.`;
   /* old parts missed 3+ times: show the English sentence on the first try too */
-  const tough=!t.retry&&(S.weak[t.type]||0)>=3&&!level().items.includes(t.type);
+  const tough=!t.retry&&(ST().weak[t.type]||0)>=3&&!level().items.includes(t.type);
   let wrong=false,solved=false;
   show(`${vida(t.retry?'Bu parçayı bir daha bulalım.':tough?'Zor parça! Dinle, yazıyı da oku.':'Dinle ve doğru parçaya dokun.')}
   <div class="row">
@@ -719,13 +763,14 @@ function round(){
     const o=opts[+b.dataset.n];
     if(o.type===t.type&&o.color===t.color&&o.size===t.size){
       solved=true;b.classList.add('ok');fx.ok();
-      $('#said').textContent=`Yes! A ${phrase(t)}.`;
-      if(!wrong){addGears(1);if(S.weak[t.type])S.weak[t.type]--;save();}
+      const yes=DE()?`Ja! ${cap(phrase(t))}.`:`Yes! A ${phrase(t)}.`;
+      $('#said').textContent=yes;
+      if(!wrong){addGears(1);if(ST().weak[t.type])ST().weak[t.type]--;save();}
       if(!t.retry)cur.parts.push({type:t.type,color:t.color,size:t.size});
-      say(`Yes! A ${phrase(t)}.`,{done:()=>later(()=>{cur.i++;round();},350)});
+      say(yes,{done:()=>later(()=>{cur.i++;round();},350)});
     }else{
       fx.no();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
-      if(!wrong){wrong=true;cur.st.dw.push(phrase(t));S.weak[t.type]=(S.weak[t.type]||0)+1;save();if(!t.retry&&cur.q.length<9)cur.q.push({...t,retry:true});}
+      if(!wrong){wrong=true;cur.st.dw.push(phrase(t));ST().weak[t.type]=(ST().weak[t.type]||0)+1;save();if(!t.retry&&cur.q.length<9)cur.q.push({...t,retry:true});}
       if(t.retry)$('#said').textContent=`${text} (${phraseTr(t)})`;
       later(()=>speak(.74),250);
     }
@@ -739,7 +784,7 @@ function workshop(){
   const paint=()=>{
     const parts=w.sel.map(i=>cur.parts[i]);
     $('#draw').innerHTML=invSVG(w.body,parts);
-    $('#abil').textContent=parts.length?parts.map(p=>{const P=PARTS[p.type];return P.pre+P.word+P.post;}).join(' '):'Bir parça seç.';
+    $('#abil').textContent=parts.length?parts.map(p=>{const P=PT(p.type);return P.pre+P.word+P.post;}).join(' '):'Bir parça seç.';
     $$('.bcard').forEach(b=>b.classList.toggle('sel',b.dataset.b===w.body));
     $$('.pcard').forEach(b=>b.classList.toggle('sel',w.sel.includes(+b.dataset.i)));
     $('#next').disabled=parts.length<2;
@@ -748,17 +793,17 @@ function workshop(){
   <div class="two">
     <div class="sheet draw"><div id="draw"></div><p class="cap" id="abil"></p></div>
     <div class="wrap">
-      <div class="bodies">${level().bodies.map(b=>`<button class="card bcard" data-b="${b}" type="button">${bodyIcon(b)}<span class="en">${b}</span></button>`).join('')}</div>
+      <div class="bodies">${level().bodies.map(b=>`<button class="card bcard" data-b="${b}" type="button">${bodyIcon(b)}<span class="en">${bodyWord(b)}</span></button>`).join('')}</div>
       <div class="grid">${cur.parts.map((p,i)=>`<button class="card pcard" data-i="${i}" type="button">${partSVG(p)}<span class="small">${phrase(p)}</span></button>`).join('')}</div>
     </div>
   </div>
   <button class="btn" id="next" type="button" disabled>Patent al</button>`,1);
-  $$('.bcard').forEach(b=>b.onclick=()=>{w.body=b.dataset.b;say(`a ${b.dataset.b}`);paint();});
+  $$('.bcard').forEach(b=>b.onclick=()=>{w.body=b.dataset.b;say(DE()?bodyWord(b.dataset.b):`a ${b.dataset.b}`);paint();});
   $$('.pcard').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.i,at=w.sel.indexOf(i);
     if(at>=0)w.sel.splice(at,1);
     else if(w.sel.length>=3){$('#bubble').textContent='En fazla 3 parça takabilirsin. Birini çıkarmak için ona tekrar dokun.';fx.no();return;}
-    else{w.sel.push(i);const p=cur.parts[i],P=PARTS[p.type];say(`${phrase(p)}. ${P.pre}${P.word}${P.post}`);}
+    else{w.sel.push(i);const p=cur.parts[i],P=PT(p.type);say(`${phrase(p)}. ${P.pre}${P.word}${P.post}`);}
     paint();
   });
   $('#next').onclick=patent;
@@ -767,12 +812,12 @@ function workshop(){
 
 /* ---------- PATENT (writing) ---------- */
 function fillT(t,p,mode){
-  const a=t.replace('{a}',`${p.size} ${p.color}`).split('{i}');
-  return {pre:a[0],word:p.type,post:a[1],mode,m:PARTS[p.type].tr};
+  const a=t.replace('{a}',DE()?adjDE(p):`${p.size} ${p.color}`).split('{i}');
+  return {pre:a[0],word:wordOf(p.type),post:a[1],mode,m:PARTS[p.type].tr};
 }
 function patent(){
   const parts=cur.w.sel.map(i=>cur.parts[i]);
-  const last=parts[parts.length-1],P=PARTS[last.type];
+  const last=parts[parts.length-1],P=PT(last.type);
   const body=cur.w.body;
   const tasks=[
     fillT(level().t1,parts[0],'tiles'),
@@ -780,14 +825,14 @@ function patent(){
     {pre:P.pre,word:P.word,post:P.post,mode:'type',m:P.m}
   ];
   cur.lines=tasks.map(t=>t.pre+t.word+t.post);
-  let name=PARTS[parts[0].type].adj||'Super',n=0;
+  let name=PT(parts[0].type).adj||'Super',n=0;
 
   function nameStep(){
     show(`${vida('İcadına bir ad ver. Hazır adı değiştirebilirsin.')}
     <div class="sheet draw">${invSVG(body,parts)}</div>
-    <div class="field"><label for="nm">The</label><input id="nm" type="text" maxlength="14" value="${esc(name)}" autocomplete="off" autocapitalize="words" spellcheck="false"><span>${BODIES[body].En}</span></div>
+    <div class="field"><label for="nm">${DE()?'Das':'The'}</label><input id="nm" type="text" maxlength="14" value="${esc(name)}" autocomplete="off" autocapitalize="words" spellcheck="false"><span>${DE()?DE_BODY[body]:BODIES[body].En}</span></div>
     <button class="btn" id="ok" type="button">Patent belgesini aç</button>`,2);
-    $('#ok').onclick=()=>{name=$('#nm').value.trim()||PARTS[parts[0].type].adj||'Super';cur.name=`The ${name} ${BODIES[body].En}`;say(cur.name);later(task,50);};
+    $('#ok').onclick=()=>{name=$('#nm').value.trim()||PT(parts[0].type).adj||'Super';cur.name=DE()?`Das ${name} ${DE_BODY[body]}`:`The ${name} ${BODIES[body].En}`;say(cur.name);later(task,50);};
   }
   function linesHTML(active){
     return tasks.map((t,i)=>{
@@ -826,9 +871,9 @@ function patent(){
       later(()=>say(sent),200);
       $('#f').addEventListener('submit',e=>{
         e.preventDefault();
-        const v=$('#ans').value.replace(/[İI]/g,'i').replace(/ı/g,'i').trim().toLowerCase();
+        const v=norm($('#ans').value);
         if(!v){say(t.word);$('#ans').focus();return;}
-        if(v===t.word){$('#ans').blur();finishLine();}
+        if(v===norm(t.word)){$('#ans').blur();finishLine();}
         else{tries++;cur.st.typ++;fx.no();
           if(tries>=5){$('#ans').blur();t.mode='tiles';later(task,400);return;}
           const shown=t.word.slice(0,Math.min(tries,t.word.length-1));
@@ -847,11 +892,11 @@ function patent(){
     const no=String(S.book.length+1).padStart(4,'0');
     cur.no=no;
     show(`${vida('İşte patentin! Şimdi jüriye anlatalım.')}
-    <div class="sheet cert"><div class="no"><span>PATENT No. ${no}</span><span>Inventor's Workshop</span></div>
+    <div class="sheet cert"><div class="no"><span>PATENT No. ${no}</span><span>${DE()?'Erfinderwerkstatt':"Inventor's Workshop"}</span></div>
       <div class="nm">${esc(cur.name)}</div>
       <div class="draw">${invSVG(body,parts)}</div>
       <div class="lines">${cur.lines.map(l=>`<div>${esc(l)}</div>`).join('')}</div>
-      <div class="stamp" id="st">APPROVED</div></div>
+      <div class="stamp" id="st">${DE()?'GENEHMIGT':'APPROVED'}</div></div>
     <button class="btn" id="next" type="button">Jüriye çık</button>`,2);
     fx.stamp();
     $('#next').onclick=jury;
@@ -896,9 +941,9 @@ function jury(){
     hear(text=>{
       if(text===null){turn();return;}
       if(!text){$('#msg').textContent='Sesini duyamadım. Bir daha deneyelim.';turn();return;}
-      const got=new Set(text.toLowerCase().replace(/[^a-z\s]/g,'').split(/\s+/));
+      const got=new Set(text.toLowerCase().replace(/[^a-zäöüß\s]/g,'').split(/\s+/));
       let m=0;const sp=$$('#say span');
-      sp.forEach(s=>{const w=s.textContent.toLowerCase().replace(/[^a-z]/g,'');if(got.has(w)){s.className='good';m++;}});
+      sp.forEach(s=>{const w=s.textContent.toLowerCase().replace(/[^a-zäöüß]/g,'');if(got.has(w)){s.className='good';m++;}});
       tries++;best=Math.max(best,m);
       const keep=()=>{cur.st.spoken+=best;cur.st.spokenAll+=sp.length;$('#msg').textContent=best>=sp.length/2?'Jüri bayıldı!':'Güzel deneme, jüri alkışlıyor!';applaud();};
       if(m<sp.length/2&&tries<2){
@@ -926,7 +971,7 @@ function jury(){
     fx.clap();addGears(1);
     const jd=$('#jd');jd.classList.remove('clap');void jd.offsetWidth;jd.classList.add('clap');
     $('#act').innerHTML='';
-    say(pick(['Wow! Great idea!','Excellent!','Bravo, inventor!','Well done!']),{done:()=>later(()=>{i++;ren();},300)});
+    say(pick(DE()?['Super Idee!','Toll gemacht!','Bravo, Erfinder!','Sehr gut!']:['Wow! Great idea!','Excellent!','Bravo, inventor!','Well done!']),{done:()=>later(()=>{i++;ren();},300)});
   }
   function done(){
     show(`${vida('Üç cümlen üç ezgi parçası açtı. Şimdi sazınla icadını çalıştır.')}
@@ -1017,14 +1062,14 @@ function start(auto){
 }
 function result(hits){
   const pct=hits/CHART.length,earn=pct>=.7?3:pct>=.4?2:1;
-  addGears(earn);S.played++;if(!S.done.includes(L))S.done.push(L);
+  addGears(earn);S.played++;if(!ST().done.includes(L))ST().done.push(L);
   const parts=cur.w.sel.map(k=>cur.parts[k]);
-  S.book.unshift({no:cur.no,name:cur.name,body:cur.w.body,parts,lines:cur.lines,hits});
+  S.book.unshift({no:cur.no,name:cur.name,body:cur.w.body,parts,lines:cur.lines,hits,lang:LANG});
   S.book=S.book.slice(0,40);
-  S.log.unshift({d:new Date().toISOString().slice(0,10),n:`B${L+1}: ${cur.name}`,hits,t:CHART.length,...cur.st});
+  S.log.unshift({d:new Date().toISOString().slice(0,10),n:`${DE()?'DE-':''}B${L+1}: ${cur.name}`,hits,t:CHART.length,...cur.st});
   S.log=S.log.slice(0,20);save();
   sendReport(hits);
-  show(`<p class="win">It works!</p>
+  show(`<p class="win">${DE()?'Es funktioniert!':'It works!'}</p>
   <div class="sheet draw running">${invSVG(cur.w.body,parts)}<p class="cap">${esc(cur.name)}</p></div>
   <p style="text-align:center;font-size:1.15rem">${hits} / ${CHART.length} nota tuttu, ${earn} dişli kazandın. İcadın Mucit Defteri'ne girdi.</p>
   <div class="row c">
@@ -1033,7 +1078,7 @@ function result(hits){
     <button class="ghost" id="bk" type="button">Mucit Defteri</button>
     <button class="ghost" id="fs" type="button">Serbest saz</button>
   </div>`);
-  fx.clap();say('It works!');
+  fx.clap();say(DE()?'Es funktioniert!':'It works!');
   CHART.slice(-4).forEach((c,i)=>setTimeout(()=>pluck(fHz(c[1],c[2])),600+i*260));
   $('#nx').onclick=()=>{if(L+1<LEVELS.length)startLevel(L+1);else home();};$('#again').onclick=learn;$('#bk').onclick=book;$('#fs').onclick=freeSaz;
 }
@@ -1063,9 +1108,9 @@ function deviceId(){
 function sendReport(hits){
   if(!REPORT_URL||TEST)return;
   const c=cur.st;
-  const weak=Object.entries(S.weak).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+' '+e[1]).join(', ');
+  const weak=Object.entries(ST().weak).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(e=>wordOf(e[0])+' '+e[1]).join(', ');
   S.out=S.out||[];
-  S.out.push({device:deviceId(),name:`B${L+1}: ${cur.name}`,played:S.played,gears:S.gears,depot:c.dw.join(', '),slow:c.slow,hint:c.hint,tile:c.tile,typ:c.typ,saz:Math.round(hits/CHART.length*18),spoken:c.spoken,spokenAll:c.spokenAll,weak});
+  S.out.push({device:deviceId(),name:`${DE()?'DE-':''}B${L+1}: ${cur.name}`,played:S.played,gears:S.gears,depot:c.dw.join(', '),slow:c.slow,hint:c.hint,tile:c.tile,typ:c.typ,saz:Math.round(hits/CHART.length*18),spoken:c.spoken,spokenAll:c.spokenAll,weak});
   S.out=S.out.slice(-30);save();
   flushReports();
 }
@@ -1079,7 +1124,7 @@ function flushReports(){
     .catch(()=>{S.out.unshift(item);save();flushing=false;});
 }
 function reportText(){
-  const weak=Object.entries(S.weak).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(e=>`${e[0]} ${e[1]}`).join(', ')||'yok';
+  const weak=Object.entries(ST().weak).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(e=>`${e[0]} ${e[1]}`).join(', ')||'yok';
   const rows=S.log.map(l=>`${l.d} | ${l.n} | depo hata: ${l.dw.join(', ')||'yok'} | yavaş dinleme ${l.slow}, ipucu ${l.hint} | harf hata ${l.tile}, yazma hata ${l.typ} | saz ${l.hits}/${l.t||18}`);
   return ['Mucit Atölyesi raporu',`Biten icat: ${S.played}, dişli: ${S.gears}`,`Zorlanılan parçalar: ${weak}`,'Son oyunlar:',...(rows.length?rows:['Henüz biten oyun yok'])].join('\n');
 }
@@ -1167,10 +1212,10 @@ function tuneDone(hits){
 /* ---------- NOTEBOOK ---------- */
 function book(){
   show(`<h2>Mucit Defteri</h2>
-  ${S.book.length?'<p>Bir icada dokun, cümlelerini İngilizce dinle.</p>':'<p>Daha icat yok. İlk icadın burada duracak.</p>'}
+  ${S.book.length?'<p>Bir icada dokun, cümlelerini dinle.</p>':'<p>Daha icat yok. İlk icadın burada duracak.</p>'}
   <div class="wrap">${S.book.map((b,i)=>`<button class="sheet book" data-i="${i}" type="button">${invSVG(b.body,b.parts)}<div><b>${esc(b.name)}</b><span>${b.lines.map(esc).join(' ')}</span></div></button>`).join('')}</div>
   <div class="row"><button class="btn" id="back" type="button">Atölyeye dön</button></div>`);
-  $$('.book').forEach(el=>el.onclick=()=>{const b=S.book[+el.dataset.i];say(`${b.name}. ${b.lines.join(' ')}`);});
+  $$('.book').forEach(el=>el.onclick=()=>{const b=S.book[+el.dataset.i];say(`${b.name}. ${b.lines.join(' ')}`,{lang:b.lang||'en'});});
   $('#back').onclick=home;
 }
 
@@ -1179,9 +1224,9 @@ function testSeed(){
   const P=(type,color,size)=>({type,color,size}),lv=level(),its=[...lv.items,'wheel','wing','lamp'].slice(0,6),cs=lv.colors,sz=lv.sizes;
   cur={q:[],i:0,total:6,st:{dw:[],slow:0,hint:0,tile:0,typ:0,spoken:0,spokenAll:0},
     pool:its,parts:its.map((t,i)=>P(t,cs[i%cs.length],sz[i%2])),
-    w:{body:lv.bodies[0],sel:[0,1,2]},name:'The Test '+BODIES[lv.bodies[0]].En,no:'TEST',
+    w:{body:lv.bodies[0],sel:[0,1,2]},name:DE()?'Das Test '+DE_BODY[lv.bodies[0]]:'The Test '+BODIES[lv.bodies[0]].En,no:'TEST',
     lines:[]};
-  const pa=cur.parts,last=PARTS[pa[2].type];
+  const pa=cur.parts,last=PT(pa[2].type);
   cur.lines=[fillT(lv.t1,pa[0]),fillT(lv.t2,pa[1])].map(t=>t.pre+t.word+t.post).concat(last.pre+last.word+last.post);
 }
 function testPanel(){
@@ -1191,6 +1236,8 @@ function testPanel(){
   <div class="row"><button class="btn" id="tSay" type="button">Sesi dene</button><button class="ghost" id="tSaz" type="button">Saz sesi</button><button class="ghost" id="tMic" type="button">Mikrofonu dene</button></div>
   <p class="sheet" id="tOut" role="status" style="white-space:pre-line">Düğmelere bas, sonuç burada görünecek.</p>
   <h2>Bölüme atla</h2>
+  <label for="tLg">Dil</label>
+  <select id="tLg"><option value="en" ${DE()?'':'selected'}>English</option><option value="de" ${DE()?'selected':''}>Deutsch</option></select>
   <label for="tLv">Bölüm</label>
   <select id="tLv">${LEVELS.map((l,i)=>`<option value="${i}" ${i===L?'selected':''}>${i+1}. ${l.t}</option>`).join('')}</select>
   <div class="row">
@@ -1204,20 +1251,22 @@ function testPanel(){
     <button class="ghost" data-t="home" type="button">Normal ana ekran</button>
   </div>`);
   const out=t=>{$('#tOut').textContent=t;};
-  const info=()=>{pickVoice();return `Konuşma özelliği: ${hasTTS?'var':'yok'}\nCihazdaki ses sayısı: ${voiceCount}\nİngilizce ses: ${voice?voice.name:'bulunamadı'}`;};
+  const info=()=>{pickVoice();return `Konuşma özelliği: ${hasTTS?'var':'yok'}\nCihazdaki ses sayısı: ${voiceCount}\n${LN()} ses: ${voice?voice.name:'bulunamadı'}`;};
   $('#tSay').onclick=()=>{
     out(info()+'\nSes deneniyor…');
     ttsBegan=false;
-    say('Hello! This is a sound test.',{done:()=>out(info()+`\nSonuç: ${ttsBegan?'ses çalındı':'ses başlamadı'}`)});
+    say(DE()?'Hallo! Das ist ein Soundtest.':'Hello! This is a sound test.',{done:()=>out(info()+`\nSonuç: ${ttsBegan?'ses çalındı':'ses başlamadı'}`)});
   };
   $('#tSaz').onclick=()=>{pluck(220);out('La teli çalındı. Duyduysan oyun sesleri çalışıyor.');};
   $('#tMic').onclick=()=>{
     if(srOff){out('Mikrofon bu sayfada kullanılamıyor. Oyun "Sıra bende" yöntemiyle devam eder.');return;}
-    out('Dinliyorum, İngilizce bir şey söyle…');
+    out(`Dinliyorum, ${LN()} bir şey söyle…`);
     hear(x=>out(x===null?'Mikrofon izni verilmedi veya kullanılamıyor.':x?`Duyulan: ${x}`:'Ses duyulmadı, tekrar dene.'));
   };
   const go={learn,depot,workshop,patent,jury,saz:sazGame,tunes,home};
   $('#tLv').onchange=e=>{L=+e.target.value;testSeed();};
+  /* in test mode the language change is not saved (save() is off), it only switches this page */
+  $('#tLg').onchange=e=>{setLang(e.target.value);testPanel();};
   $$('[data-t]').forEach(b=>b.onclick=()=>go[b.dataset.t]());
 }
 
