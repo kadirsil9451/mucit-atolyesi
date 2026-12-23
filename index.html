@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Mucit Atolyesi: 30 bolum Ingilizce + 5 bolum Almanca -->
+<!-- Mucit Atolyesi: 30 bolum Ingilizce + 5 bolum Almanca + okul kitabi uniteleri -->
 <html lang="tr">
 <head>
 <meta charset="utf-8">
@@ -92,6 +92,9 @@ select{font:inherit;font-weight:700;padding:10px;border-radius:10px;background:v
 .card svg{width:100%;max-width:120px;height:auto;display:block}
 .card:active{transform:translateY(2px)}
 .card .en{font-weight:800;font-size:1.2rem;line-height:1.1}
+.tile.wt{width:auto;min-width:54px;padding:0 12px;font-size:1.2rem}
+.bk .card{min-height:92px;align-content:center;text-align:center}.bk .card .en{overflow-wrap:anywhere}
+.bopt{width:100%;text-align:left;font-size:1.15rem;min-height:56px}.bopt.okb{background:var(--ok);color:var(--ink);border-color:var(--ok)}.bopt[disabled]{opacity:.35}
 .art-m{color:#2f86ea}.art-f{color:#e8452c}.art-n{color:#14804f}
 .card .tr{font-size:.9rem;color:var(--ink-soft);line-height:1.1}
 .card .small{font-family:var(--hand);font-size:1.05rem;line-height:1.05;text-align:center}
@@ -225,6 +228,8 @@ S.de=Object.assign({done:[],weak:{}},S.de||{});
 let LANG=S.lang==='de'?'de':'en';
 const DE=()=>LANG==='de';
 const ST=()=>DE()?S.de:S;
+S.bk=S.bk||{};['en','de'].forEach(l=>{S.bk[l]=Object.assign({done:[],weak:{},seen:{}},S.bk[l]||{});});
+const BK=()=>S.bk[LANG];
 function save(){if(TEST)return;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
 /* ---------- helpers ---------- */
@@ -235,13 +240,13 @@ function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Ma
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let gen=0;
 function later(fn,ms){const g=gen;setTimeout(()=>{if(g===gen)fn();},ms);}
-function show(html,step){
+function show(html,step,steps){
   gen++;
   try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}
   $('#main').innerHTML=html;
   const st=$('#steps');
   if(step==null){st.hidden=true;}
-  else{st.hidden=false;st.innerHTML=STEPS.map((s,i)=>`<li class="${i<step?'done':i===step?'on':''}">${i+1}. ${s[0]}<small>${s[1]}</small></li>`).join('');}
+  else{st.hidden=false;st.innerHTML=(steps||STEPS).map((s,i)=>`<li class="${i<step?'done':i===step?'on':''}">${i+1}. ${s[0]}<small>${s[1]}</small></li>`).join('');}
   window.scrollTo(0,0);
   exitArm=false;$('#homeBtn').textContent='Mucit Atölyesi';inGame=step!=null;
 }
@@ -681,6 +686,9 @@ function home(){
     <button class="ghost" id="fs" type="button">Serbest saz</button>
     <button class="ghost" id="tn" type="button">Kendi Ezgim</button>
   </div>
+  <h2>Kitap üniteleri</h2>
+  <p class="note">${esc(BOOK[LANG].name)} kitabının konuları. Okulda hangi ünitedeysen onu çalış.</p>
+  <div class="levels">${BOOK[LANG].units.map((u,i)=>{const ok=BK().done.includes(i);return `<button class="lv${ok?' ok':''}" data-u="${i}" type="button"><b>${i+1}</b><span><strong>${esc(u.k)}</strong><small>${esc(u.t)}</small></span><em>${ok?'Bitti':'Çalış'}</em></button>`;}).join('')}</div>
   <h2>Bölümler</h2>
   <div class="levels">${LEVELS.map((l,i)=>{const open=i===0||ST().done.includes(i-1)||TEST,ok=ST().done.includes(i);return `<button class="lv${ok?' ok':''}" data-l="${i}" type="button" ${open?'':'disabled'}><b>${i+1}</b><span><strong>${l.t}</strong><small>${open?l.items.slice(0,4).map(wordOf).join(', '):'Önceki bölümü bitir'}</small></span><em>${ok?'Bitti':open?'Oyna':'Kilitli'}</em></button>`;}).join('')}</div>
   <div class="row"${REPORT_URL?' hidden':''}><button class="ghost" id="rp" type="button">İlerleme raporu</button></div>
@@ -688,7 +696,8 @@ function home(){
   $('#go').onclick=()=>{say(DE()?'Hallo, Erfinder!':'Hello, inventor!');startLevel(nextI);};
   $('#lgEn').onclick=()=>{if(DE()){setLang('en');home();}};
   $('#lgDe').onclick=()=>{if(!DE()){setLang('de');home();}};
-  $$('.lv').forEach(b=>b.onclick=()=>startLevel(+b.dataset.l));
+  $$('.lv[data-l]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.l));
+  $$('.lv[data-u]').forEach(b=>b.onclick=()=>bookUnit(+b.dataset.u));
   $('#rp').onclick=report;
   $('#tn').onclick=tunes;
   $('#bk').onclick=book;
@@ -906,18 +915,19 @@ function patent(){
 
 /* ---------- JURY (speaking) ---------- */
 const JUDGE=c=>`<svg viewBox="0 0 78 92" aria-hidden="true"><rect x="12" y="34" width="54" height="42" rx="10" fill="#f5f8fe" stroke="${INK}" stroke-width="3"/><circle cx="30" cy="52" r="5" fill="${INK}"/><circle cx="48" cy="52" r="5" fill="${INK}"/><path d="M31 64Q39 70 47 64" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><g class="pad"><rect x="20" y="3" width="38" height="24" rx="4" fill="${c}" stroke="${INK}" stroke-width="3"/><text x="39" y="21" text-anchor="middle" font-size="16" font-weight="800" fill="${INK}">10</text><path d="M39 27V34" stroke="${INK}" stroke-width="4"/></g></svg>`;
-function jury(){
+function jury(){speakLines(cur.lines,3,null,cur.st,juryDone);}
+/* listen, then say each line (microphone if allowed, otherwise read along); used by the jury and the book units */
+function speakLines(lines,step,steps,st,finish){
   let i=0,best=0,tries=0;
-  const lines=cur.lines;
   function ren(){
-    if(i>=lines.length){done();return;}
+    if(i>=lines.length){finish();return;}
     best=0;tries=0;
     const words=lines[i].split(' ');
     show(`<div class="judges" id="jd">${JUDGE('#ffc23d')}${JUDGE('#58d99a')}${JUDGE('#ff8a6b')}</div>
     <p class="tag" style="text-align:center">Cümle ${i+1} / ${lines.length}</p>
     <div class="say" id="say">${words.map(w=>`<span>${esc(w)}</span>`).join('')}</div>
     <div class="row c" id="act"></div>
-    <p class="note" id="msg" aria-live="polite">Önce dinle, sonra aynısını yüksek sesle söyle.</p>`,3);
+    <p class="note" id="msg" aria-live="polite">Önce dinle, sonra aynısını yüksek sesle söyle.</p>`,step,steps);
     listen();
   }
   const clear=()=>$$('#say span').forEach(s=>s.className='');
@@ -945,7 +955,7 @@ function jury(){
       let m=0;const sp=$$('#say span');
       sp.forEach(s=>{const w=s.textContent.toLowerCase().replace(/[^a-zäöüß]/g,'');if(got.has(w)){s.className='good';m++;}});
       tries++;best=Math.max(best,m);
-      const keep=()=>{cur.st.spoken+=best;cur.st.spokenAll+=sp.length;$('#msg').textContent=best>=sp.length/2?'Jüri bayıldı!':'Güzel deneme, jüri alkışlıyor!';applaud();};
+      const keep=()=>{st.spoken+=best;st.spokenAll+=sp.length;$('#msg').textContent=best>=sp.length/2?'Jüri bayıldı!':'Güzel deneme, jüri alkışlıyor!';applaud();};
       if(m<sp.length/2&&tries<2){
         $('#msg').textContent=(m?'Yeşil kelimeler doğru! ':'')+'Bir kez daha dinle, yavaşça tekrar dene.';
         $('#act').innerHTML=`<button class="btn" id="mic" type="button">Tekrar konuş</button><button class="ghost" id="again" type="button">Tekrar dinle</button><button class="ghost" id="skip" type="button">Devam</button>`;
@@ -973,13 +983,13 @@ function jury(){
     $('#act').innerHTML='';
     say(pick(DE()?['Super Idee!','Toll gemacht!','Bravo, Erfinder!','Sehr gut!']:['Wow! Great idea!','Excellent!','Bravo, inventor!','Well done!']),{done:()=>later(()=>{i++;ren();},300)});
   }
-  function done(){
+  ren();
+}
+function juryDone(){
     show(`${vida('Üç cümlen üç ezgi parçası açtı. Şimdi sazınla icadını çalıştır.')}
     <div class="sheet draw">${invSVG(cur.w.body,cur.w.sel.map(k=>cur.parts[k]))}<p class="cap">${esc(cur.name)}</p></div>
     <button class="btn" id="next" type="button">Sazı al</button>`,3);
     $('#next').onclick=sazGame;
-  }
-  ren();
 }
 
 /* ---------- SAZ GAME ---------- */
@@ -1209,6 +1219,175 @@ function tuneDone(hits){
   $('#back').onclick=tunes;
 }
 
+/* ---------- BOOK UNITS: topics of the school books (Team Mate Max 5, Deutschreise Erste Schritte 5) ----------
+   Own short words and sentences for each unit topic; nothing is copied from the books.
+   w: [foreign, Turkish], s: sentences to say aloud. */
+const BOOK={
+ en:{name:'Team Mate Max 5',units:[
+  {k:'Theme 1: School Life',t:'Selamlaşma, tanışma, okul',w:[['Hello!','Merhaba!'],['Good morning!','Günaydın!'],['Goodbye!','Hoşça kal!'],['See you!','Görüşürüz!'],['What is your name?','Adın ne?'],['My name is Can.','Benim adım Can.'],['How are you?','Nasılsın?'],['I am fine, thank you.','İyiyim, teşekkür ederim.'],['Nice to meet you.','Tanıştığıma memnun oldum.'],['How do you spell it?','Nasıl yazılır? (harf harf)'],['teacher','öğretmen'],['student','öğrenci'],['school','okul']],
+   s:['Hello! My name is Can.','How are you?','Nice to meet you.']},
+  {k:'Theme 2: Classroom Life',t:'Sınıf eşyaları, sınıf yönergeleri',w:[['pencil','kurşun kalem'],['eraser','silgi'],['notebook','defter'],['ruler','cetvel'],['schoolbag','okul çantası'],['board','tahta'],['desk','sıra'],['Open your book.','Kitabını aç.'],['Close the door.','Kapıyı kapat.'],['Sit down, please.','Lütfen otur.'],['Stand up.','Ayağa kalk.'],['Can I come in?','Girebilir miyim?'],['Can I borrow your pencil?','Kalemini ödünç alabilir miyim?']],
+   s:['Can I come in?','Open your book, please.','Can I borrow your eraser?']},
+  {k:'Theme 3: Personal Life',t:'Görünüş, kişilik, yetenekler, sevdiklerim',w:[['tall','uzun boylu'],['short','kısa boylu'],['curly hair','kıvırcık saç'],['blue eyes','mavi gözler'],['kind','nazik'],['funny','komik'],['friendly','arkadaş canlısı'],['I can swim.','Yüzebilirim.'],["I can't draw.",'Resim çizemem.'],['I like music.','Müziği severim.'],["I don't like football.",'Futbolu sevmem.'],['What do you like?','Neyi seversin?']],
+   s:['I am tall and funny.','I can swim.',"I don't like football."]},
+  {k:'Theme 4: Family Life',t:'Aile bireyleri ve meslekler',w:[['mother','anne'],['father','baba'],['sister','kız kardeş'],['brother','erkek kardeş'],['grandmother','büyükanne'],['grandfather','büyükbaba'],['aunt','teyze / hala'],['uncle','dayı / amca'],['cousin','kuzen'],['doctor','doktor'],['farmer','çiftçi'],['police officer','polis'],['This is my father.','Bu benim babam.'],['She is a doctor.','O bir doktor.']],
+   s:['This is my family.','My mother is a teacher.','He is my brother.']},
+  {k:'Theme 5: Neighbourhood & City',t:'Mahalle, şehirdeki yerler, yol tarifi',w:[['hospital','hastane'],['bakery','fırın'],['park','park'],['library','kütüphane'],['mosque','cami'],['supermarket','süpermarket'],['bus stop','otobüs durağı'],['go straight','düz git'],['turn left','sola dön'],['turn right','sağa dön'],['next to','yanında'],['between','arasında'],['Where is the park?','Park nerede?'],['There is a bakery.','Bir fırın var.']],
+   s:['Where is the library?','Go straight and turn left.','The bakery is next to the park.']},
+  {k:'Theme 6: Life in the World',t:'Ülkeler, diller, başkentler',w:[['Türkiye','Türkiye'],['Germany','Almanya'],['England','İngiltere'],['Japan','Japonya'],['Turkish','Türk / Türkçe'],['German','Alman / Almanca'],['Where are you from?','Nerelisin?'],["I'm from Türkiye.","Türkiye'denim."],['What language do you speak?','Hangi dili konuşursun?'],['I speak Turkish and English.','Türkçe ve İngilizce konuşurum.'],['capital','başkent'],['Ankara is the capital of Türkiye.',"Ankara Türkiye'nin başkentidir."]],
+   s:["I'm from Türkiye.",'I speak Turkish and English.','Ankara is the capital of Türkiye.']},
+  {k:'Theme 7: Life in Nature',t:'Doğa, hava durumu, mevsimler',w:[['tree','ağaç'],['flower','çiçek'],['river','nehir'],['mountain','dağ'],['forest','orman'],['sunny','güneşli'],['rainy','yağmurlu'],['snowy','karlı'],['windy','rüzgârlı'],['spring','ilkbahar'],['summer','yaz'],['autumn','sonbahar'],['winter','kış'],["What's the weather like?",'Hava nasıl?'],["It's sunny today.",'Bugün hava güneşli.']],
+   s:["What's the weather like?","It's rainy today.",'I love the forest in autumn.']},
+  {k:'Theme 8: Life in the Universe',t:'Uzay, gezegenler, Güneş ve Ay',w:[['the Sun','Güneş'],['the Moon','Ay'],['star','yıldız'],['planet','gezegen'],['the Earth','Dünya'],['rocket','roket'],['astronaut','astronot'],['space','uzay'],['hot','sıcak'],['cold','soğuk'],['The Sun is very hot.','Güneş çok sıcaktır.'],['Mars is red.','Mars kırmızıdır.']],
+   s:['The Earth is our home.','The Sun is a star.','I want to be an astronaut.']}
+ ]},
+ de:{name:'Deutschreise – Erste Schritte 5',units:[
+  {k:'Lektion 1: Ich und du',t:'Tanışma, selamlaşma, vedalaşma, hâl hatır',w:[['Hallo!','Merhaba!'],['Guten Morgen!','Günaydın!'],['Guten Tag!','İyi günler!'],['Guten Abend!','İyi akşamlar!'],['Gute Nacht!','İyi geceler!'],['Tschüss!','Hoşça kal!'],['Auf Wiedersehen!','Görüşmek üzere!'],['Wie heißt du?','Adın ne?'],['Ich heiße Can.','Benim adım Can.'],['Wie geht es dir?','Nasılsın?'],['Gut, danke!','İyiyim, teşekkürler!'],['Es geht.','Fena değil.'],['Wie schreibt man das?','Bu nasıl yazılır?']],
+   s:['Hallo! Ich heiße Can.','Wie geht es dir?','Gut, danke! Tschüss!']},
+  {k:'Lektion 2: Das bin ich!',t:'Yaş ve sayılar, ülkeler ve diller, nereli olduğun',w:[['eins','bir'],['zwei','iki'],['drei','üç'],['fünf','beş'],['zehn','on'],['elf','on bir'],['zwölf','on iki'],['zwanzig','yirmi'],['Wie alt bist du?','Kaç yaşındasın?'],['Ich bin elf Jahre alt.','On bir yaşındayım.'],['Woher kommst du?','Nerelisin?'],['Ich komme aus der Türkei.',"Türkiye'denim."],['Deutschland','Almanya'],['Ich spreche Türkisch.','Türkçe konuşuyorum.'],['Wo wohnst du?','Nerede oturuyorsun?'],['Ich wohne in Ankara.',"Ankara'da oturuyorum."]],
+   s:['Ich bin elf Jahre alt.','Ich komme aus der Türkei.','Ich wohne in Ankara.']},
+  {k:'Lektion 3: Meine Familie',t:'Aile bireyleri ve meslekleri',w:[['die Mutter','anne'],['der Vater','baba'],['die Schwester','kız kardeş / abla'],['der Bruder','erkek kardeş / ağabey'],['die Oma','büyükanne'],['der Opa','büyükbaba'],['die Eltern','anne ve baba'],['der Lehrer','öğretmen (erkek)'],['die Ärztin','doktor (kadın)'],['der Polizist','polis (erkek)'],['der Koch','aşçı (erkek)'],['Das ist meine Mutter.','Bu benim annem.'],['Mein Vater ist Lehrer.','Babam öğretmen.']],
+   s:['Das ist meine Familie.','Das ist mein Bruder.','Meine Mutter ist Ärztin.']},
+  {k:'Lektion 4: Meine Schule',t:'Okul eşyaları, sınıf, okuldaki yerler',w:[['der Bleistift','kurşun kalem'],['das Heft','defter'],['das Buch','kitap'],['der Radiergummi','silgi'],['das Lineal','cetvel'],['die Schultasche','okul çantası'],['der Tisch','masa'],['der Stuhl','sandalye'],['die Tafel','tahta'],['das Fenster','pencere'],['die Bibliothek','kütüphane'],['die Turnhalle','spor salonu'],['die Kantine','kantin'],['Was ist das?','Bu ne?'],['Das ist ein Heft.','Bu bir defter.']],
+   s:['Was ist das?','Das ist ein Bleistift.','Die Tafel ist im Klassenzimmer.']},
+  {k:'Lektion 5: Der Schulalltag',t:'Dersler, haftanın günleri, günün bölümleri, ders programı',w:[['Mathe','matematik'],['Deutsch','Almanca'],['Englisch','İngilizce'],['Türkisch','Türkçe'],['Musik','müzik'],['Kunst','resim'],['Sport','beden eğitimi'],['Montag','pazartesi'],['Dienstag','salı'],['Mittwoch','çarşamba'],['Donnerstag','perşembe'],['Freitag','cuma'],['Samstag','cumartesi'],['Sonntag','pazar'],['der Morgen','sabah'],['der Nachmittag','öğleden sonra'],['der Abend','akşam'],['Mein Lieblingsfach ist Mathe.','En sevdiğim ders matematik.'],['Am Montag habe ich Deutsch.','Pazartesi Almanca dersim var.']],
+   s:['Heute ist Montag.','Am Montag habe ich Deutsch.','Mein Lieblingsfach ist Musik.']},
+  {k:'Lektion 6: Sport',t:'Spor dalları, bireysel ve takım sporları, en sevdiğim spor',w:[['Fußball','futbol'],['Basketball','basketbol'],['Volleyball','voleybol'],['Tennis','tenis'],['Schwimmen','yüzme'],['Radfahren','bisiklet sürme'],['Tischtennis','masa tenisi'],['Ringen','güreş'],['Einzelsport','bireysel spor'],['Mannschaftssport','takım sporu'],['Ich spiele gern Fußball.','Futbol oynamayı severim.'],['Mein Lieblingssport ist Tennis.','En sevdiğim spor tenis.'],['Was ist dein Lieblingssport?','En sevdiğin spor ne?']],
+   s:['Ich spiele gern Fußball.','Fußball ist ein Mannschaftssport.','Mein Lieblingssport ist Schwimmen.']}
+ ]}
+};
+const BSTEPS=[['Kartlar','Dinleme'],['Anlam','Seçme'],['Yaz','Yazma'],['Söyle','Konuşma']];
+let bq=null;
+function bookUnit(i){
+  const u=BOOK[LANG].units[i],B=BK();
+  /* 8 cards per session: words missed before and words not seen yet come first */
+  const score=x=>(B.weak[x[0]]||0)*2+(B.seen[x[0]]?0:3);
+  const items=shuffle(u.w).sort((a,b)=>score(b)-score(a)).slice(0,8);
+  bq={i,u,items,st:{dw:[],slow:0,hint:0,tile:0,typ:0,spoken:0,spokenAll:0}};
+  bLearn();
+}
+function bLearn(){
+  const heard=new Set(),it=bq.items;
+  show(`${vida(`${esc(bq.u.k)}. Kartlara dokun, ${LN()} dinle.`)}
+  <div class="grid g4 bk">${it.map((x,n)=>`<button class="card" data-n="${n}" type="button"><span class="en">${esc(x[0])}</span><span class="tr">${esc(x[1])}</span></button>`).join('')}</div>
+  <div class="row"><button class="btn" id="next" type="button" ${TEST?'':'disabled'}>Devam</button><span class="tag" id="cnt">0 / ${it.length} dinlendi</span></div>`,0,BSTEPS);
+  $$('.bk .card').forEach(b=>b.onclick=()=>{
+    const x=it[+b.dataset.n];say(x[0]);b.classList.add('heard');heard.add(x[0]);
+    $('#cnt').textContent=`${heard.size} / ${it.length} dinlendi`;
+    if(heard.size===it.length)$('#next').disabled=false;
+  });
+  $('#next').onclick=bListen;
+}
+function bListen(){
+  const B=BK(),q=bq.items.map(x=>({x,retry:false}));let i=0;
+  function round(){
+    if(i>=q.length){bWrite();return;}
+    const {x,retry}=q[i];
+    /* retry = easier: 2 choices and the words written on screen */
+    const others=shuffle(bq.u.w.filter(y=>y[1]!==x[1])).slice(0,retry?1:3);
+    const opts=shuffle([x,...others]);let wrong=false,solved=false;
+    show(`${vida(retry?'Bunu bir daha deneyelim. Yazısı da burada.':'Dinle ve Türkçesini seç.')}
+    <div class="row"><button class="btn" id="rep" type="button">Dinle</button><button class="ghost" id="slow" type="button">Yavaş</button><span class="tag">${i+1} / ${q.length}</span></div>
+    <p id="said" class="hand" style="font-size:1.45rem;min-height:1.4em" aria-live="polite">${noVoice()||retry?esc(x[0]):''}</p>
+    <div class="wrap" id="opts">${opts.map((o,n)=>`<button class="ghost bopt" data-n="${n}" type="button">${esc(o[1])}</button>`).join('')}</div>`,1,BSTEPS);
+    const sp=r=>say(x[0],{rate:r});
+    $('#rep').onclick=()=>sp(.88);
+    $('#slow').onclick=()=>{bq.st.slow++;sp(.62);};
+    later(()=>sp(.88),260);
+    $$('.bopt').forEach(b=>b.onclick=()=>{
+      if(solved)return;
+      const o=opts[+b.dataset.n];
+      if(o===x){
+        solved=true;b.classList.add('okb');fx.ok();$('#said').textContent=`${x[0]} = ${x[1]}`;
+        if(!wrong){addGears(1);if(B.weak[x[0]])B.weak[x[0]]--;}
+        B.seen[x[0]]=1;save();
+        later(()=>{i++;round();},1100);
+      }else{
+        fx.no();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');b.disabled=true;
+        if(!wrong){wrong=true;bq.st.dw.push(x[0]);B.weak[x[0]]=(B.weak[x[0]]||0)+1;save();if(!retry&&q.length<12)q.push({x,retry:true});}
+        $('#said').textContent=x[0];later(()=>sp(.74),250);
+      }
+    });
+  }
+  round();
+}
+const bClean=v=>norm(v).replace(/[.!?,]/g,'').replace(/\s+/g,' ').trim();
+function bWrite(){
+  /* 3 writing tasks: words missed in this session first */
+  const tasks=shuffle(bq.items).sort((a,b)=>(bq.st.dw.includes(b[0])?1:0)-(bq.st.dw.includes(a[0])?1:0)).slice(0,3);
+  let n=0;
+  function task(forceTiles){
+    if(n>=tasks.length){bSpeak();return;}
+    const x=tasks[n],w=x[0],multi=/\s/.test(w);
+    const head=t=>`${vida(t)}
+      <div class="sheet"><p class="hand" style="font-size:1.3rem;color:var(--ink-soft)">${esc(x[1])}</p><div class="lines"><div><span class="blank" id="blank">…</span></div></div></div>
+      <div class="row"><button class="ghost" id="rep" type="button">Dinle</button><span class="tag">${n+1} / ${tasks.length}</span></div>`;
+    const fin=()=>{fx.ok();addGears(1);$('#blank').textContent=w;say(w,{done:()=>later(()=>{n++;task();},300)});};
+    if(multi||forceTiles||w.length>10){
+      /* phrases: put the words in order; long single words: put the letters in order */
+      const parts=multi?w.split(' '):w.split(''),sep=multi?' ':'';
+      const tiles=shuffle(parts);let got=0;
+      show(head(multi?'Kelimeleri doğru sıraya diz.':'Harfleri doğru sıraya diz.')+`<div class="tiles">${tiles.map((t,k)=>`<button class="tile${multi?' wt':''}" data-k="${k}" type="button">${esc(t)}</button>`).join('')}</div>`,2,BSTEPS);
+      $('#rep').onclick=()=>say(w);later(()=>say(w),200);
+      $$('.tile').forEach(b=>b.onclick=()=>{
+        if(tiles[+b.dataset.k]===parts[got]){
+          got++;b.disabled=true;tone(520+got*40,0,.09);
+          $('#blank').textContent=parts.slice(0,got).join(sep)+(got<parts.length?' …':'');
+          if(got===parts.length)fin();
+        }else{bq.st.tile++;fx.no();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');}
+      });
+    }else{
+      let tries=0;
+      show(head('Duyduğun kelimeyi klavyeyle yaz.')+`<form id="f" class="field"><input id="ans" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Kelime"><button class="btn" type="submit">Kontrol et</button></form>
+      <p class="tag" id="hint" aria-live="polite"></p>`,2,BSTEPS);
+      $('#rep').onclick=()=>say(w);later(()=>say(w),200);
+      const plain=w.replace(/[.!?,]/g,'');
+      $('#f').addEventListener('submit',e=>{
+        e.preventDefault();
+        const v=bClean($('#ans').value);
+        if(!v){say(w);$('#ans').focus();return;}
+        if(v===bClean(w)){$('#ans').blur();fin();return;}
+        tries++;bq.st.typ++;fx.no();
+        if(tries>=5){$('#ans').blur();later(()=>task(true),400);return;}
+        const shown=plain.slice(0,Math.min(tries,plain.length-1));
+        $('#hint').textContent=tries>=3?`Kelime: ${plain} — aynen yaz.`:`Neredeyse. Şöyle başlıyor: ${shown}${'_'.repeat(plain.length-shown.length)}`;
+        say(w);
+      });
+    }
+  }
+  task();
+}
+function bSpeak(){speakLines(bq.u.s,3,BSTEPS,bq.st,bDone);}
+function bDone(){
+  const B=BK();if(!B.done.includes(bq.i))B.done.push(bq.i);
+  addGears(2);
+  S.log.unshift({d:new Date().toISOString().slice(0,10),n:`${DE()?'DE-':''}K${bq.i+1}: ${bq.u.k}`,hits:0,t:0,...bq.st});
+  S.log=S.log.slice(0,20);save();
+  sendBookReport();
+  const units=BOOK[LANG].units,nx=bq.i+1<units.length;
+  show(`<p class="win">${DE()?'Super gemacht!':'Well done!'}</p>
+  <p style="text-align:center;font-size:1.15rem">${esc(bq.u.k)} çalışmasını bitirdin, 2 dişli kazandın. Tekrar oynarsan başka kartlar da gelir.</p>
+  <div class="row c">
+    <button class="btn" id="again" type="button">Bu üniteyi tekrar çalış</button>
+    ${nx?'<button class="ghost" id="nx" type="button">Sonraki ünite</button>':''}
+    <button class="ghost" id="hm" type="button">Ana ekran</button>
+  </div>`);
+  fx.clap();say(DE()?'Super gemacht!':'Well done!');
+  const i=bq.i;
+  $('#again').onclick=()=>bookUnit(i);
+  if(nx)$('#nx').onclick=()=>bookUnit(i+1);
+  $('#hm').onclick=home;
+}
+function sendBookReport(){
+  if(!REPORT_URL||TEST)return;
+  const c=bq.st,B=BK();
+  const weak=Object.entries(B.weak).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,20).map(e=>e[0]+' '+e[1]).join(', ');
+  S.out=S.out||[];
+  S.out.push({device:deviceId(),name:`${DE()?'DE-':''}K${bq.i+1}: ${bq.u.k}`,played:S.played,gears:S.gears,depot:c.dw.join(', '),slow:c.slow,hint:c.hint,tile:c.tile,typ:c.typ,saz:'',spoken:c.spoken,spokenAll:c.spokenAll,weak});
+  S.out=S.out.slice(-30);save();
+  flushReports();
+}
+
 /* ---------- NOTEBOOK ---------- */
 function book(){
   show(`<h2>Mucit Defteri</h2>
@@ -1248,6 +1427,7 @@ function testPanel(){
     <button class="ghost" data-t="jury" type="button">4. Jüri</button>
     <button class="ghost" data-t="saz" type="button">5. Saz</button>
     <button class="ghost" data-t="tunes" type="button">Kendi Ezgim</button>
+    <button class="ghost" data-t="book" type="button">Kitap ünitesi (seçili numara)</button>
     <button class="ghost" data-t="home" type="button">Normal ana ekran</button>
   </div>`);
   const out=t=>{$('#tOut').textContent=t;};
@@ -1263,7 +1443,7 @@ function testPanel(){
     out(`Dinliyorum, ${LN()} bir şey söyle…`);
     hear(x=>out(x===null?'Mikrofon izni verilmedi veya kullanılamıyor.':x?`Duyulan: ${x}`:'Ses duyulmadı, tekrar dene.'));
   };
-  const go={learn,depot,workshop,patent,jury,saz:sazGame,tunes,home};
+  const go={learn,depot,workshop,patent,jury,saz:sazGame,tunes,home,book:()=>bookUnit(Math.min(L,BOOK[LANG].units.length-1))};
   $('#tLv').onchange=e=>{L=+e.target.value;testSeed();};
   /* in test mode the language change is not saved (save() is off), it only switches this page */
   $('#tLg').onchange=e=>{setLang(e.target.value);testPanel();};
