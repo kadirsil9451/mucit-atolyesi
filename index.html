@@ -116,6 +116,7 @@ select{font:inherit;font-weight:700;padding:10px;border-radius:10px;background:v
 .tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .tile{width:54px;height:58px;border-radius:10px;background:var(--sheet);color:var(--ink);font-size:1.7rem;font-weight:800;box-shadow:0 4px 0 rgba(8,25,48,.6)}
 .tile[disabled]{opacity:.18;box-shadow:none}
+.tile.help{outline:4px solid #ffd54a;outline-offset:2px;animation:glow .5s ease-in-out infinite alternate}
 .field{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:1.3rem;font-weight:800}
 input[type=text]{font:inherit;font-weight:800;font-size:1.3rem;padding:8px 10px;border-radius:10px;border:3px solid var(--ink);background:#fff;color:var(--ink);width:9.5em;max-width:100%;box-sizing:border-box}
 .cert{position:relative;overflow:hidden;display:grid;gap:8px}
@@ -866,11 +867,15 @@ function patent(){
       <div class="tiles">${letters.map((l,i)=>`<button class="tile" data-i="${i}" type="button">${l}</button>`).join('')}</div>`,2);
       $('#rep').onclick=()=>say(t.word);
       later(()=>say(t.word),200);
+      /* after 3 wrong taps in a row, gently light up the next correct letter */
+      let miss=0;
       $$('.tile').forEach(b=>b.onclick=()=>{
         if(letters[+b.dataset.i]===t.word[got]){
-          got++;b.disabled=true;$('#blank').textContent=dash();tone(520+got*40,0,.09);
+          got++;miss=0;b.disabled=true;$$('.tile.help').forEach(x=>x.classList.remove('help'));$('#blank').textContent=dash();tone(520+got*40,0,.09);
           if(got===t.word.length)finishLine();
-        }else{cur.st.tile++;fx.no();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');}
+        }else{cur.st.tile++;miss++;fx.no();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
+          if(miss>=3){const h=$$('.tile').find(x=>!x.disabled&&letters[+x.dataset.i]===t.word[got]);if(h)h.classList.add('help');}
+        }
       });
     }else{
       let tries=0;
